@@ -11,16 +11,16 @@ requires-python = ">=3.9"
 
 authors = [
   { name = "Massimo Fares", email = "massimo.fares@ingv.it" },
-  { name = "ONT-INGV-EIDA Team", email = "adaisacd.ont@ingv.it" }
+  { name = "ONT-INGV-EIDA Team", email = "eida@ingv.it" }
 ]
 
-license = { text = "GPLv3" }
+license = "GPL-3.0-or-later"
 
 keywords = ["seismology", "waveform", "PID", "FAIR", "RO-Crate", "miniSEED", "SAC"]
 
 classifiers = [
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+  "Programming Language :: Python :: 3.9",
   "Operating System :: OS Independent",
   "Topic :: Scientific/Engineering"
 ]
@@ -32,12 +32,14 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://gitlab.rm.ingv.it/UF3/pidland-downloader"
-Repository = "https://gitlab.rm.ingv.it/UF3/pidland-downloader"
+Homepage = "https://eida.ingv.it/en/"
+Documentation = "https://eida.ingv.it/en/get-data/pidland-cli"
+Repository = "https://github.com/INGV/pid-land-client"
+Issues = "https://github.com/INGV/pid-land-client/issues"
 
 [project.scripts]
-pidland-fetch = "pidland_downloader.cli:main"
-pidland-plot = "pidland_downloader.cli:plot_main"
+pidland-fetch = "pidland_client.cli:main"
+pidland-plot = "pidland_client.cli:plot_main"
 
 [tool.setuptools.packages.find]
 where = ["."]

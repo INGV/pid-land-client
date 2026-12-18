@@ -12,13 +12,13 @@
     but WITHOUT ANY WARRANTY.
 
 # Copyright:
-    2026 Massimo Fares, INGV - Italy <massimo.fares@ingv.it>; EIDA Italia Team, INGV - Italy  <adaisacd.ont@ingv.it>
+    2026 Massimo Fares, INGV - Italy <massimo.fares@ingv.it>; EIDA Italia Team, INGV - Italy  <eida@ingv.it>
 
 # License:
     GPLv3
 
 # Platform:
-    Linux
+    OS Indipendent
 
 # Author:
     Massimo Fares, INGV - Italy <massimo.fares@ingv.it>
@@ -117,7 +117,7 @@ def estimate_size(items):
             break
         bytes_est /= 1024
 
-    print(f" Estimated size : ~{bytes_est:.2f} {unit}\n")
+    # print(f" Estimated size : ~{bytes_est:.2f} {unit}\n")
 
 # -----------------------
 # SAC converters
@@ -222,6 +222,8 @@ async def download_item(session, sem, item, summary, args, progress):
 
     if os.path.exists(path):
         summary[(net, sta)] += 1
+        progress["done"] += 1
+        print_progress(progress["done"], progress["total"])
         return f"SKIP {filename}"
 
     async with sem:
@@ -255,9 +257,16 @@ async def download_item(session, sem, item, summary, args, progress):
             return f" {filename}"
 
         except Exception as e:
+            # Remove incomplete files so they are not mistaken for valid downloads.
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+            except OSError as cleanup_error:
+                e = f"{e}; unable to remove incomplete file: {cleanup_error}"
+
             progress["done"] += 1
             print_progress(progress["done"], progress["total"])
-            return f" {filename} ({e})"
+            return f"ERROR {filename} ({e})"
 
 # -----------------------
 # Plot mseed
@@ -332,7 +341,16 @@ async def run(args):   # <-- rinominata
         print(f" Found {len(items)} items\n")
 
         summary = defaultdict(int)
-        sem = asyncio.Semaphore(args.concurrent)
+
+        # Keep the number of simultaneous requests within safe limits.
+        concurrent = max(1, min(args.concurrent, 10))
+        if concurrent != args.concurrent:
+            print(
+                f" Requested concurrency ({args.concurrent}) is outside the allowed range; "
+                f"using {concurrent}."
+            )
+
+        sem = asyncio.Semaphore(concurrent)
 
         tasks = [
             download_item(session, sem, item, summary, args, progress)
@@ -340,7 +358,8 @@ async def run(args):   # <-- rinominata
         ]
 
         for coro in asyncio.as_completed(tasks):
-            await coro
+            result = await coro
+            print(f"\n{result}")
         print()
 
         print("\n SUMMARY\n")
@@ -352,7 +371,7 @@ async def run(args):   # <-- rinominata
 # CLI
 # -----------------------
 def parse_args():
-    parser = argparse.ArgumentParser(description="PIDland downloader")
+    parser = argparse.ArgumentParser(description="PIDland Client")
 
     parser.add_argument("url", nargs="?", help="Handle/DOI URL")
 
@@ -374,9 +393,6 @@ def parse_args():
     parser.add_argument("--manifest-out", default="manifest.json",
                         help="Output filename for manifest")
 
-    parser.add_argument("--plot", metavar="FILE",
-                        help="Plot a waveform file (miniSEED/SAC)")
-
     parser.add_argument("--info", action="store_true",
                         help="Show tool information and exit")
 
@@ -391,7 +407,7 @@ def main():
 
     if args.info:
 
-        meta = metadata("pidland-downloader")
+        meta = metadata("pidland-client")
 
         print(f"\n{meta['Name']}")
         print(f"Version: {meta['Version']}\n")
@@ -401,8 +417,13 @@ def main():
         print("\nAuthor:")
         print(meta.get("Author-email", "N/A"))
 
-        print("\nProject:")
-        print(meta.get("Home-page", "N/A"))
+        print("\nProject URLs:")
+        project_urls = meta.get_all("Project-URL", [])
+        if project_urls:
+            for project_url in project_urls:
+                print(f"  {project_url}")
+        else:
+            print(f"  {meta.get('Home-page', 'N/A')}")
 
         print()
         return

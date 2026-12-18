@@ -1,169 +1,184 @@
-# PIDLand Downloader
+# PID-LAND Client
 
-Simple command-line tool to download seismic waveform data from PID-Defined-Dataset (with DOI or Handle) and optionally convert it to SAC format.
+**A Python command-line client for discovering, retrieving and working with seismological waveform data identified through Persistent Identifiers (PIDs).**
 
----
+PID-LAND Client provides a simple interface to retrieve waveform datasets identified by DOI or Handle PIDs and exposed through PID-LAND resolvers.
+
+It supports asynchronous downloads, temporal sub-slicing, RO-Crate manifest handling, and optional conversion from miniSEED to SAC format.
 
 ## Features
 
-* Download waveform data (miniSEED) from PID-Defined-Dataset (with DOI or Handle)
-* Store data in SDS structure
-* Optional conversion to SAC format
-* Parallel (asynchronous) download for high performance
-* **Temporal sub-slicing support (time-window extraction)**
-
----
+- **PID-based data retrieval** — download waveform datasets identified by DOI or Handle.
+- **Asynchronous downloads** — retrieve multiple waveform files concurrently.
+- **miniSEED support** — download waveform data in miniSEED format.
+- **SDS organization** — store downloaded files following the SeisComP Data Structure.
+- **SAC conversion** — optionally convert miniSEED files into SAC format.
+- **Temporal sub-slicing** — retrieve waveform data for specific time windows.
+- **RO-Crate support** — retrieve and reuse dataset manifests independently of the download process.
+- **Waveform visualization** — plot miniSEED and SAC files.
 
 ## Installation
 
-#### Check your pip version
+### From PyPI
 
 ```bash
-pip --version
+python -m pip install pidland-client
 ```
 
-If your pip version is older than 22.0, please upgrade:
+### From GitHub
 
-```bash
-pip install -U pip
-```
-
-#### Clone and install
+To install the latest development version directly from the repository:
 
 ```bash
 git clone https://github.com/INGV/pid-land-client.git
-cd pidland-downloader
-pip install .
+cd pid-land-client
+python -m pip install .
 ```
 
----
+### Requirements
 
-## Usage
+- Python >= 3.9
+- pip
 
-### Basic download (miniSEED only)
+The required Python dependencies are installed automatically.
+
+## Command-line tools
+
+PID-LAND Client provides two command-line utilities:
+
+| Command | Description |
+|---|---|
+| `pidland-fetch` | Retrieve waveform datasets and manage RO-Crate manifests |
+| `pidland-plot` | Visualize miniSEED and SAC waveform files |
+
+To display the available options:
 
 ```bash
-pidland-fetch "<DOI or Handle>"
+pidland-fetch --help
+pidland-plot --help
 ```
 
-### Download + SAC conversion (merged, recommended)
+## Downloading waveform data
+
+### Basic download (miniSEED)
+
+Retrieve a dataset using its DOI or Handle URL:
 
 ```bash
-pidland-fetch "<DOI or Handle>" --sac
+pidland-fetch "<DOI or Handle URL>"
 ```
 
-### Download + SAC (raw traces, no merge)
+Downloaded files are stored in the local SDS directory.
+
+### Download with SAC conversion
+
+To download waveform data and convert the resulting miniSEED files into SAC format:
 
 ```bash
-pidland-fetch "<DOI or Handle>" --sac --raw
+pidland-fetch "<DOI or Handle URL>" --sac
 ```
 
----
+By default, SAC files are merged into continuous daily traces.
+
+### Download with raw SAC conversion
+
+To generate one SAC file for each original trace segment, without merging:
+
+```bash
+pidland-fetch "<DOI or Handle URL>" --sac --raw
+```
 
 ## Example
 
+The following examples use a PID-defined dataset exposed through the PID-LAND resolver.
+
+### Using a Handle
+
 ```bash
 pidland-fetch "https://hdl.handle.net/11099/wf-select?urlappend=?q=/net/IV/sta/AC??/loc//cha/H??/start/2024-04-08/end/2024-04-10/asof/2025-01-01" --sac
+```
 
+### Using a DOI
+
+```bash
 pidland-fetch "https://doi.org/11099/wf-select?urlappend=?q=/net/IV/sta/AC??/loc//cha/H??/start/2024-04-08/end/2024-04-10/asof/2025-01-01" --sac
 ```
 
----
+## Temporal sub-slicing
 
-##  Time Slicing (Sub-Slicing)
+PID-LAND supports server-side temporal sub-slicing.
 
-The downloader supports **temporal sub-slicing**, allowing extraction of specific time windows from waveform data.
+When a query includes time information, the resolver automatically applies a daily slicing strategy.
 
-### Daily time window slicing
-
-If the query includes **time information**, the resolver (PidLand Server) automatically applies a **daily slicing strategy**.
-
-Example:
+For example, consider the following time interval:
 
 ```text
-start=2024-04-09T10:00:00  
+start=2024-04-09T10:00:00
 end=2024-04-11T10:10:00
 ```
 
-This is interpreted as:
+The requested interval is interpreted as:
 
+```text
+2024-04-09 → 10:00–10:10
+2024-04-10 → 10:00–10:10
+2024-04-11 → 10:00–10:10
 ```
-2024-04-09 → 10:00–10:10  
-2024-04-10 → 10:00–10:10  
-2024-04-11 → 10:00–10:10  
-```
 
-Each day is sliced independently and only matching data are returned.
+Each day is sliced independently, and only waveform data matching the requested time window are returned.
 
----
-
-### Example with slicing
+### Example
 
 ```bash
 pidland-fetch "https://hdl.handle.net/11099/wf-select?urlappend=?q=/net/IV/sta/AC??/loc//cha/H??/start/2024-04-09T10:00:00/end/2024-04-11T10:10:00/asof/2025-01-01"
 ```
 
----
+### Slicing behavior
 
-### Behavior
+- Slicing is performed **server-side** by the PID-LAND resolver.
+- Only data overlapping the requested time window are returned.
+- The client retrieves the already sliced miniSEED files.
+- No additional temporal post-processing is required on the client side.
 
-* Slicing is performed **server-side**
-* Only data overlapping the requested time window are returned
-* The downloader automatically retrieves **already sliced miniSEED data**
-* No post-processing is required on the client side
+### Notes
 
----
+- If only dates are provided, without time information, full-day data are returned.
+- If time information is provided, slicing is applied independently for each day.
+- Output files contain only the data corresponding to the requested time window.
 
-### Notes on slicing
+## RO-Crate manifest handling
 
-* If only dates are provided (no time), full-day data are returned
-* If time is provided, slicing is applied per day
-* Output files reflect only the requested time window
+PID-LAND Client supports workflows that separate dataset discovery from waveform data retrieval.
 
----
+The client can retrieve and save the RO-Crate manifest associated with a PID-defined dataset, allowing the download to be performed later or on another machine.
 
-## Download options
+### Available options
 
-The downloader works directly with PID-defined datasets (identified by DOI or Handle) and their associated RO-Crate manifests, enabling reproducible, shareable, and batch-oriented workflows.
+| Option | Description |
+|---|---|
+| `--manifest-only` | Retrieve and save the RO-Crate manifest without downloading waveform data. |
+| `--manifest-out <file>` | Specify the output filename for the manifest. Default: `manifest.json`. |
+| `--from-manifest <file>` | Load a previously saved manifest and download the corresponding data without querying the resolver again. |
 
-* `--manifest-only`
-  Fetches the RO-Crate manifest from the resolver (PidLand Server) and saves it locally without downloading any waveform data.
+### Example workflow
 
-* `--manifest-out <file>`
-  Specifies the output filename for the saved manifest (default: `manifest.json`).
-
-* `--from-manifest <file>`
-  Loads a previously saved manifest and downloads the corresponding data without querying the resolver again.
-
----
-
-## Why this matters
-
-These options allow you to separate **data discovery** from **data download**, which is particularly useful in scientific workflows.
-
-Benefits include:
-
-* **Reproducibility** – the same manifest can be reused to retrieve exactly the same dataset
-* **Batch processing** – multiple manifests can be processed automatically in scripts or pipelines
-* **Offline execution** – data can be downloaded later without re-running the discovery
-
-This approach aligns with FAIR principles by making data access workflows more transparent and reusable.
-
----
-
-## Example workflow
+**Step 1 — Retrieve the manifest**
 
 ```bash
-# Step 1: generate a manifest (discovery phase)
-pidland-fetch "<URL>" --manifest-only --manifest-out myquery.json
+pidland-fetch "<DOI or Handle URL>" --manifest-only --manifest-out myquery.json
+```
 
-# Step 2: download data (can be done later or on another machine)
+**Step 2 — Download the waveform data**
+
+```bash
 pidland-fetch --from-manifest myquery.json
 ```
 
----
+The second step can be executed later, on another machine, or as part of an automated workflow.
 
-## Batch usage example
+### Batch processing
+
+Previously saved manifests can also be processed in batch:
 
 ```bash
 for m in manifests/*.json; do
@@ -171,158 +186,184 @@ for m in manifests/*.json; do
 done
 ```
 
-This allows processing large collections of queries in a controlled and automated way.
+### Why use manifests?
 
----
+This approach provides several benefits:
 
-## Output Structure (SDS)
+- **Reproducibility** — the same manifest can be reused to retrieve the corresponding dataset.
+- **Batch processing** — multiple manifests can be processed automatically.
+- **Separation of concerns** — dataset discovery and data retrieval can take place at different times.
+- **Offline preparation** — manifests can be collected in advance and used later without repeating the discovery request.
 
-Downloaded data are stored following the SDS (SeisComP Data Structure):
+This workflow supports FAIR-oriented data access by making dataset identification and retrieval more transparent and reusable.
 
-```
+## Output structure
+
+Downloaded waveform files are organized following the SDS (SeisComP Data Structure).
+
+The default output directory is `./SDS`.
+
+Example:
+
+```text
 SDS/
- └── YEAR/
-     └── NET/
-         └── STA/
-             └── CHA.D/
-                 ├── IV.STA..CHA.D.YEAR.DAY     (miniSEED)
-                 └── NET.STA.CHA.YEAR.DAY.SAC  (optional)
+└── YEAR/
+    └── NET/
+        └── STA/
+            └── CHA.D/
+                ├── IV.STA..CHA.D.YEAR.DAY    (miniSEED)
+                └── NET.STA.CHA.YEAR.DAY.SAC  (optional)
 ```
 
----
+## Waveform visualization
 
-## Notes
+PID-LAND Client includes a dedicated utility to visualize waveform files.
 
-* SAC conversion is performed using ObsPy (fill_value='interpolate')
-* By default, SAC files are merged into continuous daily traces
-* Using `--raw` produces one SAC file per trace segment
-* Output SAC quality depends on available metadata
+### Usage
 
----
+```bash
+pidland-plot waveform.mseed
+```
 
-## WF-Select Query Syntax
+The command supports both miniSEED and SAC files.
 
-The `wf-select` PID-Defined-Dataset supports wildcard queries using the `?` character.
+Waveform plotting is performed using ObsPy.
+
+## Download options
+
+The `pidland-fetch` command supports the following options:
+
+| Option | Description |
+|---|---|
+| `--sac` | Enable SAC conversion. |
+| `--raw` | Generate one SAC file per trace, without merging. |
+| `--concurrent <N>` | Set the maximum number of concurrent downloads. Default: 5. |
+| `--manifest-only` | Retrieve only the RO-Crate manifest. |
+| `--from-manifest <file>` | Download data using a previously saved manifest. |
+| `--manifest-out <file>` | Specify the output filename for the manifest. |
+| `--info` | Display package information. |
+| `--help` | Display command-line help. |
+
+## WF-Select query syntax
+
+The `wf-select` PID-defined dataset supports wildcard queries using the `?` character.
 
 ### Supported wildcards
 
-* `?` matches a single character
-* Can be used in:
+The `?` character matches a single character and can be used in:
 
-  * station codes (`sta`)
-  * channel codes (`cha`)
+- Station codes (`sta`)
+- Channel codes (`cha`)
 
----
+### Examples
 
-## Examples
-
-### Exact match
+**Exact match**
 
 ```text
 /net/IV/sta/ACER/cha/HNE/
 ```
 
-### Station wildcard (recommended)
+**Station wildcard**
 
 ```text
 /net/IV/sta/AC??/cha/HNE/
 ```
 
-### Channel wildcard
+**Channel wildcard**
 
 ```text
 /net/IV/sta/ACER/cha/H??/
 ```
 
----
+### Performance considerations
 
-## Performance considerations
+Wildcard queries can significantly affect query performance.
 
-Wildcard queries can significantly impact performance.
+Recommended practices:
 
-### Recommended usage
+- Keep wildcards at the end of the string whenever possible.
+- Use as few wildcards as possible.
+- Avoid leading wildcards.
 
-* Keep wildcards at the **end of the string**
-* Use as few wildcards as possible
+For example:
 
-✔ Good:
+**Recommended**
 
 ```text
 sta=AC??
 ```
 
-### Avoid leading wildcards
-
-Bad:
+**Avoid**
 
 ```text
 sta=?G??
 ```
 
----
+### Best practices
 
-## Best practices
+- Always specify the network (`net`).
+- Use precise station codes whenever possible.
+- Limit time ranges using `start` and `end`.
+- Avoid unnecessarily broad wildcard queries.
 
-* Always specify network (`net`)
-* Use precise station codes when possible
-* Limit time ranges (`start` / `end`)
-* Avoid broad wildcard queries
-
----
-
-## Example full query
+### Full query example
 
 ```text
 https://hdl.handle.net/11099/wf-select?urlappend=?q=/net/IV/sta/AC??/loc//cha/H??/start/2024-04-08/end/2024-04-10/asof/2025-01-01
 ```
 
----
+## SAC conversion notes
 
-## Requirements
-
-* Python >= 3.9
-* pip >= 22.0
-
----
+- SAC conversion is performed using ObsPy.
+- By default, SAC files are merged into continuous daily traces.
+- The `--raw` option produces one SAC file for each original trace segment.
+- SAC output quality depends on the availability and quality of the associated metadata.
+- Merging uses `fill_value='interpolate'`.
 
 ## Dependencies
 
-Installed automatically:
+The following dependencies are installed automatically:
 
-* aiohttp
-* aiofiles
-* obspy
+- [aiohttp](https://docs.aiohttp.org/)
+- [aiofiles](https://github.com/Tinche/aiofiles)
+- [ObsPy](https://github.com/obspy/obspy)
 
----
+## Updating
 
-## Updating the tool
+To upgrade to the latest published version:
 
 ```bash
-cd ~/pidland-downloader
-git pull
-pip install --upgrade .
+python -m pip install --upgrade pidland-client
 ```
-
----
 
 ## Troubleshooting
 
+If an installation problem occurs, first make sure pip is up to date:
+
 ```bash
-pip install -U pip
-pip uninstall pidland-downloader -y
-rm -rf build *.egg-info
-pip install --no-cache-dir .
+python -m pip install --upgrade pip
 ```
 
----
+If necessary, reinstall the package:
+
+```bash
+python -m pip uninstall pidland-client
+python -m pip install --no-cache-dir pidland-client
+```
+
+## Source code and issue tracking
+
+- **Source code:** https://github.com/INGV/pid-land-client
+- **Issue tracking:** https://github.com/INGV/pid-land-client/issues
+- **Documentation:** https://eida.ingv.it/en/get-data/pidland-cli
 
 ## Authors
 
-* Massimo Fares – ONT-INGV
-* EIDA-ITALIA Team - ONT-INGV
-
----
+- Massimo Fares — INGV
+- ONT-INGV-EIDA Team
 
 ## License
 
-GPLv3
+PID-LAND Client is distributed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**.
+
+See the [LICENSE](LICENSE) file for the complete license text.
