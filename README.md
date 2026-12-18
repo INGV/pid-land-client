@@ -88,9 +88,13 @@ To generate one SAC file for each original trace segment, without merging:
 pidland-fetch "<DOI or Handle URL>" --sac --raw
 ```
 
-## Example
+## Exa## Example
 
-The following examples use a PID-defined dataset exposed through the PID-LAND resolver.
+The following examples show how PID-LAND Client retrieves a PID-defined dataset through the PID-LAND resolver.
+
+PID-LAND supports Persistent Identifiers (PIDs) based on the Handle System, including both native Handle identifiers and DOIs.
+
+The two identifier forms are interchangeable: the same dataset can be accessed using either its Handle URL or its DOI URL.
 
 ### Using a Handle
 
@@ -101,9 +105,10 @@ pidland-fetch "https://hdl.handle.net/11099/wf-select?urlappend=?q=/net/IV/sta/A
 ### Using a DOI
 
 ```bash
-pidland-fetch "https://doi.org/11099/wf-select?urlappend=?q=/net/IV/sta/AC??/loc//cha/H??/start/2024-04-08/end/2024-04-10/asof/2025-01-01" --sac
+pidland-fetch "https://doi.org/<DOI-prefix>/<DOI-suffix>?urlappend=?q=..." --sac
 ```
 
+Both URLs resolve to the same PID-defined dataset and provide access to the corresponding RO-Crate manifest and waveform data.
 ## Temporal sub-slicing
 
 PID-LAND supports server-side temporal sub-slicing.
